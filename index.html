@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedExplore XR | Virtual Anatomy Lab</title>
+
+<style>
+:root {
+  --bg: #061321;
+  --panel: rgba(7, 24, 42, .96);
+  --cyan: #48e9f2;
+  --blue: #138ba8;
+  --border: rgba(72, 233, 242, .24);
+  --muted: #b6cad8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+button, input { font: inherit; }
+
+button { cursor: pointer; }
+
+#viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+
+#viewer canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* WELCOME SCREEN */
+
+#welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  padding: 7%;
+  background:
+    radial-gradient(ellipse at 70% 45%, rgba(0, 153, 190, .16), transparent 42%),
+    linear-gradient(115deg, rgba(3, 13, 27, .97), rgba(3, 20, 37, .70));
+  transition: opacity .8s ease, visibility .8s;
+}
+
+#welcome.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.welcome-content {
+  width: min(540px, 90%);
+  position: relative;
+  z-index: 2;
+}
+
+.welcome-tag {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: rgba(16, 99, 125, .2);
+  border-radius: 30px;
+  color: var(--cyan);
+  padding: 9px 16px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  margin-bottom: 22px;
+}
+
+.welcome-content h1 {
+  font-size: clamp(38px, 6vw, 72px);
+  line-height: 1.05;
+  margin: 0;
+  letter-spacing: -2px;
+}
+
+.welcome-content h1 span {
+  color: var(--cyan);
+  text-shadow: 0 0 25px rgba(72, 233, 242, .45);
+}
+
+.welcome-content h2 {
+  color: #d5e9f2;
+  font-size: clamp(17px, 2vw, 24px);
+  font-weight: 400;
+  margin: 20px 0 12px;
+}
+
+.welcome-content p {
+  color: var(--muted);
+  line-height: 1.8;
+  max-width: 470px;
+  font-size: 14px;
+}
+
+.welcome-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 24px 0;
+}
+
+.welcome-features span {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(8, 50, 72, .55);
+  color: #c7edf2;
+  font-size: 12px;
+}
+
+#enterButton {
+  border: 0;
+  color: #041421;
+  background: linear-gradient(100deg, #48e9f2, #12a9ce);
+  border-radius: 9px;
+  padding: 16px 26px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  box-shadow: 0 0 30px rgba(40, 213, 232, .22);
+  transition: .25s;
+}
+
+#enterButton:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 0 38px rgba(40, 213, 232, .5);
+}
+
+#enterButton:disabled {
+  opacity: .5;
+  cursor: wait;
+  transform: none;
+}
+
+#loadMessage {
+  color: #9bb9c9;
+  font-size: 12px;
+  margin-top: 15px;
+}
+
+.welcome-decoration {
+  position: absolute;
+  right: 7%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(34vw, 400px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(72, 233, 242, .18);
+  border-radius: 50%;
+  box-shadow:
+    0 0 55px rgba(0, 184, 220, .08),
+    inset 0 0 55px rgba(0, 184, 220, .08);
+  animation: rotate 30s linear infinite;
+}
+
+.welcome-decoration:before,
+.welcome-decoration:after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed rgba(72, 233, 242, .25);
+  border-radius: 50%;
+}
+
+.welcome-decoration:after {
+  inset: 25%;
+  border-style: solid;
+}
+
+.welcome-orb {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 20px var(--cyan);
+}
+
+.welcome-orb.one { top: 12%; left: 25%; }
+.welcome-orb.two { right: 10%; bottom: 30%; }
+.welcome-orb.three { left: 16%; bottom: 18%; }
+
+@keyframes rotate {
+  to { transform: translateY(-50%) rotate(360deg); }
+}
+
+/* LAB HEADER */
+
+#lab {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  pointer-events: none;
+}
+
+#lab.visible { display: block; }
+
+#header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 62px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(4, 17, 31, .94);
+  border-bottom: 1px solid var(--border);
+  pointer-events: auto;
+}
+
+#header h2 {
+  color: var(--cyan);
+  font-size: 20px;
+  margin: 0;
+}
+
+#header small {
+  color: #a8c4d3;
+}
+
+/* SIDE DASHBOARD */
+
+#sidebar {
+  position: absolute;
+  left: 14px;
+  top: 76px;
+  bottom: 16px;
+  width: 255px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 15px;
+  pointer-events: auto;
+  backdrop-filter: blur(14px);
+}
+
+#sidebar h3 {
+  color: var(--cyan);
+  margin: 2px 0 8px;
+  font-size: 19px;
+}
+
+#sidebar p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.section-label {
+  color: var(--cyan);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1.4px;
+  margin: 20px 0 9px;
+}
+
+.category-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin: 7px 0;
+  border: 1px solid #24445a;
+  background: linear-gradient(110deg, #102b42, #0b2035);
+  border-radius: 9px;
+  color: white;
+  text-align: left;
+  transition: .2s;
+}
+
+.category-card:hover {
+  border-color: var(--cyan);
+  transform: translateX(3px);
+}
+
+.category-card.active {
+  background: linear-gradient(110deg, #087d8e, #10536e);
+  border-color: var(--cyan);
+  box-shadow: 0 0 18px rgba(72, 233, 242, .13);
+}
+
+.category-icon {
+  font-size: 24px;
+  width: 32px;
+  text-align: center;
+}
+
+.category-card strong {
+  display: block;
+  font-size: 13px;
+}
+
+.category-card small {
+  display: block;
+  color: #b9d2df;
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+#partSearch {
+  width: 100%;
+  padding: 10px;
+  color: white;
+  border: 1px solid #28516a;
+  border-radius: 7px;
+  background: #0b2034;
+  outline: none;
+  margin-bottom: 8px;
+}
+
+#partSearch:focus {
+  border-color: var(--cyan);
+}
+
+.part-button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  margin: 3px 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: #102a40;
+  color: #d9eaf1;
+  font-size: 12px;
+}
+
+.part-button:hover,
+.part-button.active {
+  background: #087b88;
+  border-color: var(--cyan);
+  color: white;
+}
+
+#partList {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+#resetButton, #backButton {
+  width: 100%;
+  padding: 10px;
+  border-radius: 7px;
+  margin-top: 12px;
+  background: #087b88;
+  border: 1px solid var(--cyan);
+  color: white;
+  font-size: 12px;
+}
+
+#backButton {
+  background: transparent;
+  color: #b8d8e3;
+  border-color: #31556a;
+}
+
+/* INFORMATION PANEL */
+
+#info {
+  position: absolute;
+  right: 15px;
+  top: 78px;
+  width: 250px;
+  padding: 17px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  pointer-events: auto;
+  backdrop-filter: blur(12px);
+}
+
+#info h3 {
+  color: var(--cyan);
+  margin: 0 0 10px;
+}
+
+#info p {
+  color: #c4d7e2;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+#info .info-tag {
+  color: #69dbe5;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+/* LOADING AND ERROR */
+
+#modelLoading {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, 420px);
+  text-align: center;
+  padding: 25px;
+  background: rgba(4, 18, 32, .97);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--cyan);
+}
+
+#modelLoading p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#modelError {
+  color: #ff9696;
+}
+
+#hint {
+  position: absolute;
+  bottom: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #d3e4ed;
+  font-size: 11px;
+  background: rgba(4, 18, 32, .88);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 9px 15px;
+  white-space: nowrap;
+}
+
+#credit {
+  position: absolute;
+  right: 8px;
+  bottom: 2px;
+  color: #8fa9b9;
+  font-size: 9px;
+}
+
+@media(max-width: 760px) {
+  .welcome-decoration { opacity: .25; right: -15%; width: 65vw; }
+  .welcome-content { width: 100%; }
+  #sidebar { width: 190px; }
+  #info { width: 185px; top: auto; bottom: 55px; }
+  #header h2 { font-size: 15px; }
+  #hint { max-width: 80%; white-space: normal; text-align: center; }
+}
+
+@media(max-width: 430px) {
+  #sidebar { width: 155px; padding: 9px; }
+  #info { width: 155px; padding: 10px; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="viewer"></div>
+
+<!-- WELCOME SCREEN -->
+
+<section id="welcome">
+
+  <div class="welcome-decoration">
+    <span class="welcome-orb one"></span>
+    <span class="welcome-orb two"></span>
+    <span class="welcome-orb three"></span>
+  </div>
+
+  <div class="welcome-content">
+
+    <div class="welcome-tag">
+      ✦ IMMERSIVE MEDICAL LEARNING EXPERIENCE
+    </div>
+
+    <h1>
+      MED<br>
+      <span>EXPLORE XR</span>
+    </h1>
+
+    <h2>Discover the human body in 3D.</h2>
+
+    <p>
+      Step inside a virtual anatomy laboratory.
+      Explore the organs, skeleton, muscles and blood vessels
+      through an interactive 3D human body.
+    </p>
+
+    <div class="welcome-features">
+      <span>✦ 3D Anatomy</span>
+      <span>✦ Interactive Exploration</span>
+      <span>✦ Virtual Reality</span>
+    </div>
+
+    <button id="enterButton" disabled>
+      LOADING 3D LAB...
+    </button>
+
+    <div id="loadMessage">
+      Preparing your virtual anatomy laboratory...
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- ANATOMY LAB -->
+
+<section id="lab">
+
+  <header id="header">
+    <h2>MED EXPLORE XR</h2>
+    <small id="status">Virtual Anatomy Laboratory</small>
+  </header>
+
+  <aside id="sidebar">
+
+    <h3>Explore Anatomy</h3>
+
+    <p>
+      Select a body system, then choose a specific
+      structure to explore.
+    </p>
+
+    <div class="section-label">BODY SYSTEMS</div>
+
+    <div id="categoryList">
+
+      <button class="category-card" data-category="organs">
+        <span class="category-icon">🫀</span>
+        <span>
+          <strong>Internal Organs</strong>
+          <small>Heart, lungs, liver and more</small>
+        </span>
+      </button>
+
+      <button class="category-card" data-category="skeleton">
+        <span class="category-icon">🦴</span>
+        <span>
+          <strong>Skeleton</strong>
+          <small>Bones and joints</small>
+        </span>
+      </button>
+
+      <button class="category-card" data-category="vessels">
+        <span class="category-icon">🩸</span>
+        <span>
+          <strong>Blood Vessels</strong>
+          <small>Arteries and veins</small>
+        </span>
+      </button>
+
+      <button class="category-card" data-category="muscles">
+        <span class="category-icon">💪</span>
+        <span>
+          <strong>Muscles</strong>
+          <small>Muscle structures</small>
+        </span>
+      </button>
+
+    </div>
+
+    <div class="section-label">CHOOSE A STRUCTURE</div>
+
+    <input id="partSearch" type="text"
+      placeholder="Search structures...">
+
+    <div id="partList"></div>
+
+    <button id="resetButton">⟲ View Complete System</button>
+
+    <button id="backButton">← Back to Welcome</button>
+
+  </aside>
+
+  <aside id="info">
+
+    <div class="info-tag">ANATOMY INFORMATION</div>
+
+    <h3 id="infoTitle">Welcome to the Lab</h3>
+
+    <p id="infoDescription">
+      Select one of the four body systems to begin
+      exploring the human anatomy.
+    </p>
+
+  </aside>
+
+  <div id="hint">
+    Desktop: Drag to rotate · Scroll to zoom · Click a structure.
+    VR: Point controller and press trigger.
+  </div>
+
+  <div id="credit">
+    Model: Open Anatomy 3D · CC BY 4.0 · Educational visualization
+  </div>
+
+</section>
+
+
+<div id="modelLoading">
+  <h3>PREPARING MED EXPLORE XR</h3>
+  <p id="modelLoadingMessage">Loading 3D anatomy model...</p>
+  <p id="modelError"></p>
+</div>
+
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js"
+  }
+}
+</script>
+
+
+<script type="module">
+
+import * as THREE from "three";
+
+import { GLTFLoader } from
+"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/loaders/GLTFLoader.js";
+
+import { MeshoptDecoder } from
+"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/libs/meshopt_decoder.module.js";
+
+import { OrbitControls } from
+"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/controls/OrbitControls.js";
+
+import { VRButton } from
+"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/webxr/VRButton.js";
+
+
+/* =========================================
+   ELEMENTS
+========================================= */
+
+const viewer = document.getElementById("viewer");
+const welcome = document.getElementById("welcome");
+const lab = document.getElementById("lab");
+const enterButton = document.getElementById("enterButton");
+const loadMessage = document.getElementById("loadMessage");
+const loadingBox = document.getElementById("modelLoading");
+const loadingMessage = document.getElementById("modelLoadingMessage");
+const modelError = document.getElementById("modelError");
+
+const infoTitle = document.getElementById("infoTitle");
+const infoDescription = document.getElementById("infoDescription");
+const status = document.getElementById("status");
+
+const partList = document.getElementById("partList");
+const partSearch = document.getElementById("partSearch");
+
+
+/* =========================================
+   MODEL URL
+========================================= */
+
+const MODEL_URL =
+"https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb";
+
+
+/* =========================================
+   THREE.JS SCENE
+========================================= */
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color("#071827");
+
+scene.fog = new THREE.Fog("#071827", 7, 18);
+
+
+const camera = new THREE.PerspectiveCamera(
+  40,
+  window.innerWidth / window.innerHeight,
+  0.01,
+  100
+);
+
+camera.position.set(0, 1.1, 4);
+
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  alpha: false
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+renderer.xr.enabled = true;
+
+renderer.xr.setReferenceSpaceType("local-floor");
+
+viewer.appendChild(renderer.domElement);
+
+
+/* =========================================
+   CAMERA CONTROLS
+========================================= */
+
+const controls = new OrbitControls(
+  camera,
+  renderer.domElement
+);
+
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.enablePan = true;
+controls.minDistance = 0.5;
+controls.maxDistance = 10;
+controls.target.set(0, 0.85, 0);
+
+
+/* =========================================
+   LIGHTS
+========================================= */
+
+scene.add(new THREE.HemisphereLight(
+  0xbfeaff,
+  0x182638,
+  2
+));
+
+const mainLight = new THREE.DirectionalLight(
+  0xffffff,
+  2.5
+);
+
+mainLight.position.set(-3, 5, 5);
+scene.add(mainLight);
+
+const blueLight = new THREE.PointLight(
+  0x14c9ee,
+  25,
+  12
+);
+
+blueLight.position.set(3, 2.5, 2);
+scene.add(blueLight);
+
+const backLight = new THREE.DirectionalLight(
+  0x1a9eb9,
+  1.8
+);
+
+backLight.position.set(0, 3, -4);
+scene.add(backLight);
+
+
+/* =========================================
+   FUTURISTIC LAB ENVIRONMENT
+========================================= */
+
+// Floor
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30),
+  new THREE.MeshStandardMaterial({
+    color: "#10283c",
+    roughness: 0.85,
+    metalness: 0.15
+  })
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -0.025;
+scene.add(floor);
+
+
+// Floor grid
+
+const grid = new THREE.GridHelper(
+  30,
+  50,
+  0x1a8ba6,
+  0x174158
+);
+
+grid.position.y = -0.018;
+scene.add(grid);
+
+
+// Circular platform
+
+const platform = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.85, 0.95, 0.08, 64),
+  new THREE.MeshStandardMaterial({
+    color: "#12364a",
+    metalness: 0.75,
+    roughness: 0.35
+  })
+);
+
+platform.position.y = 0.015;
+scene.add(platform);
+
+
+// Glowing rings
+
+for (let i = 0; i < 3; i++) {
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(
+      0.95 + i * 0.16,
+      0.008,
+      8,
+      100
+    ),
+    new THREE.MeshBasicMaterial({
+      color: i === 1 ? 0x20d7ed : 0x167f9f
+    })
+  );
+
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.065 + i * 0.003;
+  scene.add(ring);
+
+}
+
+
+/* =========================================
+   FLOATING PARTICLES
+========================================= */
+
+const particleGeometry = new THREE.BufferGeometry();
+
+const particlePositions = [];
+
+for (let i = 0; i < 180; i++) {
+
+  particlePositions.push(
+    (Math.random() - 0.5) * 12,
+    Math.random() * 5,
+    (Math.random() - 0.5) * 10
+  );
+
+}
+
+particleGeometry.setAttribute(
+  "position",
+  new THREE.Float32BufferAttribute(particlePositions, 3)
+);
+
+const particleMaterial = new THREE.PointsMaterial({
+  color: 0x50d9ef,
+  size: 0.018,
+  transparent: true,
+  opacity: 0.65
+});
+
+const particles = new THREE.Points(
+  particleGeometry,
+  particleMaterial
+);
+
+scene.add(particles);
+
+
+/* =========================================
+   MODEL VARIABLES
+========================================= */
+
+let anatomyRoot = null;
+
+let activeCategory = null;
+
+let selectedStructure = null;
+
+let modelReady = false;
+
+let activePartObjects = [];
+
+const originalMaterials = new Map();
+
+const raycaster = new THREE.Raycaster();
+
+const pointer = new THREE.Vector2();
+
+const cameraTarget = new THREE.Vector3(0, 0.85, 0);
+
+const cameraDestination = new THREE.Vector3(0, 1, 4);
+
+let movingCamera = false;
+
+
+/* =========================================
+   CATEGORY SETTINGS
+========================================= */
+
+const categories = {
+
+  organs: {
+    label: "Internal Organs",
+    group: "organs",
+    icon: "🫀",
+    description:
+    "Explore the internal organs responsible for essential body functions, including circulation, breathing and digestion."
+  },
+
+  skeleton: {
+    label: "Skeleton",
+    group: "skeleton",
+    icon: "🦴",
+    description:
+    "Explore the skeletal system, which provides support, protects organs and helps the body move."
+  },
+
+  vessels: {
+    label: "Blood Vessels",
+    group: "vessels",
+    icon: "🩸",
+    description:
+    "Explore the vascular system, including arteries and veins that transport blood throughout the body."
+  },
+
+  muscles: {
+    label: "Muscles",
+    group: "muscles",
+    icon: "💪",
+    description:
+    "Explore the muscular system, which supports movement, posture and stability."
+  }
+
+};
+
+
+/* =========================================
+   ANATOMY DESCRIPTIONS
+========================================= */
+
+const descriptions = {
+
+  brain:
+  "The brain controls the nervous system. It processes information, supports memory, controls movement and helps regulate important body functions.",
+
+  heart:
+  "The heart is a muscular organ that pumps blood throughout the body, delivering oxygen and nutrients to tissues.",
+
+  lung_l:
+  "The left lung helps exchange gases. It brings oxygen into the blood and removes carbon dioxide.",
+
+  lung_r:
+  "The right lung works with the left lung to support breathing and gas exchange.",
+
+  liver:
+  "The liver processes nutrients, produces bile, stores energy and helps break down substances in the blood.",
+
+  stomach:
+  "The stomach stores food temporarily and mixes it with digestive juices to help break food down.",
+
+  kidney_l:
+  "The left kidney filters blood, removes waste and excess water, and helps maintain the body's fluid balance.",
+
+  kidney_r:
+  "The right kidney filters blood, removes waste and helps regulate fluid balance.",
+
+  spleen:
+  "The spleen helps filter blood and supports the immune system.",
+
+  pancreas:
+  "The pancreas produces digestive enzymes and hormones that help regulate blood sugar.",
+
+  femur_l:
+  "The left femur is the thigh bone. It supports body weight and helps with movement.",
+
+  femur_r:
+  "The right femur is the thigh bone. It supports body weight and helps with movement.",
+
+  spine_lumbar:
+  "The lumbar spine supports the lower back and helps protect the spinal cord and nearby nerves.",
+
+  sternum:
+  "The sternum is the breastbone. It connects with the ribs and helps protect organs in the chest.",
+
+  humerus_l:
+  "The left humerus is the upper arm bone, connecting the shoulder and elbow.",
+
+  humerus_r:
+  "The right humerus is the upper arm bone, connecting the shoulder and elbow.",
+
+  biceps_brachii_l:
+  "The left biceps brachii is an upper-arm muscle that helps bend the elbow and rotate the forearm.",
+
+  biceps_brachii_r:
+  "The right biceps brachii helps bend the elbow and rotate the forearm.",
+
+  deltoid_l:
+  "The left deltoid helps lift and move the arm at the shoulder.",
+
+  deltoid_r:
+  "The right deltoid helps lift and move the arm at the shoulder.",
+
+  quadriceps_femoris_l:
+  "The left quadriceps muscle group helps extend the knee and supports walking and running.",
+
+  quadriceps_femoris_r:
+  "The right quadriceps muscle group helps extend the knee and supports walking and running.",
+
+  aorta:
+  "The aorta is the main artery carrying oxygen-rich blood from the heart to the body.",
+
+  vena_cava:
+  "The vena cava returns oxygen-poor blood from the body to the heart."
+
+};
+
+
+/* =========================================
+   NAME FORMATTING
+========================================= */
+
+function formatName(key) {
+
+  return key
+    .replace(/_l$/i, " (Left)")
+    .replace(/_r$/i, " (Right)")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, letter => letter.toUpperCase());
+
+}
+
+
+/* =========================================
+   FIND ANATOMY GROUPS
+========================================= */
+
+function getSystemGroup(name) {
+
+  if (!anatomyRoot) return null;
+
+  return anatomyRoot.getObjectByName(name);
+
+}
+
+
+/* =========================================
+   FIND STRUCTURES IN A SYSTEM
+========================================= */
+
+function getStructures(group) {
+
+  if (!group) return [];
+
+  const found = [];
+
+  group.traverse(object => {
+
+    if (!object.isMesh) return;
+
+    if (!object.name) return;
+
+    found.push(object);
+
+  });
+
+  const unique = new Map();
+
+  found.forEach(object => {
+
+    if (!unique.has(object.name)) {
+      unique.set(object.name, object);
+    }
+
+  });
+
+  return [...unique.values()].sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+
+}
+
+
+/* =========================================
+   MATERIAL VISIBILITY
+========================================= */
+
+function restoreMaterials() {
+
+  if (!anatomyRoot) return;
+
+  anatomyRoot.traverse(object => {
+
+    if (!object.isMesh) return;
+
+    const original = originalMaterials.get(object);
+
+    if (original) {
+      object.material = original;
+    }
+
+  });
+
+  selectedStructure = null;
+
+}
+
+
+function setSystemVisibility(categoryKey) {
+
+  if (!anatomyRoot) return false;
+
+  const allGroups = [
+    "skin",
+    "skeleton",
+    "muscles",
+    "organs",
+    "vessels",
+    "nerves"
+  ];
+
+  allGroups.forEach(name => {
+
+    const group = getSystemGroup(name);
+
+    if (group) group.visible = false;
+
+  });
+
+  // The selected system is shown on its own.
+  const selected = categories[categoryKey];
+
+  const group = getSystemGroup(selected.group);
+
+  if (!group) {
+
+    infoTitle.textContent = selected.label;
+
+    infoDescription.textContent =
+    "The model does not contain the expected '" +
+    selected.group + "' group. Check the browser Console.";
+
+    console.warn("Missing system group:", selected.group);
+
+    return false;
+
+  }
+
+  group.visible = true;
+
+  // Ensure every mesh in the selected group is visible.
+  group.traverse(object => {
+
+    if (object.isMesh) object.visible = true;
+
+  });
+
+  restoreMaterials();
+
+  return true;
+
+}
+
+
+/* =========================================
+   CAMERA FOCUS
+========================================= */
+
+function moveCameraTo(object) {
+
+  if (!object) return;
+
+  anatomyRoot.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(object);
+
+  if (box.isEmpty()) return;
+
+  const center = new THREE.Vector3();
+
+  const size = new THREE.Vector3();
+
+  box.getCenter(center);
+
+  box.getSize(size);
+
+  const largest = Math.max(size.x, size.y, size.z);
+
+  const distance = Math.max(
+    0.8,
+    Math.min(2.4, largest * 3.2)
+  );
+
+  cameraTarget.copy(center);
+
+  cameraDestination.set(
+    center.x,
+    center.y + 0.05,
+    center.z + distance
+  );
+
+  movingCamera = true;
+
+}
+
+
+function frameSystem(group) {
+
+  if (!group) return;
+
+  anatomyRoot.updateMatrixWorld(true);
+
+  const box = new THREE.Box3().setFromObject(group);
+
+  if (box.isEmpty()) return;
+
+  const center = new THREE.Vector3();
+
+  const size = new THREE.Vector3();
+
+  box.getCenter(center);
+
+  box.getSize(size);
+
+  const distance = Math.max(2.5, size.y * 2.3);
+
+  cameraTarget.copy(center);
+
+  cameraDestination.set(
+    center.x,
+    center.y + 0.1,
+    center.z + distance
+  );
+
+  movingCamera = true;
+
+}
+
+
+/* =========================================
+   HIGHLIGHT STRUCTURE
+========================================= */
+
+function highlightStructure(object) {
+
+  restoreMaterials();
+
+  if (!object) return;
+
+  selectedStructure = object;
+
+  object.traverse(child => {
+
+    if (!child.isMesh || !child.material) return;
+
+    if (!originalMaterials.has(child)) {
+      originalMaterials.set(child, child.material);
+    }
+
+    const original = child.material;
+
+    const materials = Array.isArray(original)
+      ? original
+      : [original];
+
+    const highlighted = materials.map(material => {
+
+      const copy = material.clone();
+
+      if (copy.emissive) {
+
+        copy.emissive.set("#00cde8");
+
+        copy.emissiveIntensity = 0.55;
+
+      }
+
+      return copy;
+
+    });
+
+    child.material = Array.isArray(original)
+      ? highlighted
+      : highlighted[0];
+
+  });
+
+}
+
+
+/* =========================================
+   INFORMATION PANEL
+========================================= */
+
+function showStructureInfo(key) {
+
+  const label = formatName(key);
+
+  infoTitle.textContent = label;
+
+  infoDescription.textContent =
+  descriptions[key] ||
+  label + " is a structure in the " +
+  categories[activeCategory].label.toLowerCase() +
+  ". Select it to explore its position in the 3D model.";
+
+  status.textContent = "Exploring: " + label;
+
+}
+
+
+/* =========================================
+   SELECT STRUCTURE
+========================================= */
+
+function selectStructure(object) {
+
+  if (!object || !activeCategory) return;
+
+  let structure = object;
+
+  const group = getSystemGroup(
+    categories[activeCategory].group
+  );
+
+  // Find the structure node immediately under its system.
+  while (structure.parent && structure.parent !== group) {
+    structure = structure.parent;
+  }
+
+  const key = structure.name || object.name;
+
+  highlightStructure(structure);
+
+  showStructureInfo(key);
+
+  moveCameraToObject(structure);
+
+  document.querySelectorAll(".part-button")
+  .forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.key === key
+    );
+  });
+
+}
+
+
+function moveCameraToObject(object) {
+  moveCameraTo(object);
+}
+
+
+/* =========================================
+   BUILD STRUCTURE LIST
+========================================= */
+
+function buildStructureList(categoryKey) {
+
+  partList.innerHTML = "";
+
+  partSearch.value = "";
+
+  const config = categories[categoryKey];
+
+  const group = getSystemGroup(config.group);
+
+  activePartObjects = getStructures(group);
+
+  if (!activePartObjects.length) {
+
+    partList.textContent =
+    "No structures were found in this system.";
+
+    return;
+
+  }
+
+  activePartObjects.forEach(object => {
+
+    const button = document.createElement("button");
+
+    button.className = "part-button";
+
+    button.dataset.key = object.name;
+
+    button.textContent = formatName(object.name);
+
+    button.addEventListener("click", () => {
+
+      selectStructure(object);
+
+    });
+
+    partList.appendChild(button);
+
+  });
+
+}
+
+
+/* =========================================
+   CATEGORY SELECTION
+========================================= */
+
+function activateCategory(categoryKey) {
+
+  if (!modelReady) return;
+
+  const config = categories[categoryKey];
+
+  if (!config) return;
+
+  const success = setSystemVisibility(categoryKey);
+
+  if (!success) return;
+
+  activeCategory = categoryKey;
+
+  document.querySelectorAll(".category-card")
+  .forEach(button => {
+
+    button.classList.toggle(
+      "active",
+      button.dataset.category === categoryKey
+    );
+
+  });
+
+  buildStructureList(categoryKey);
+
+  infoTitle.textContent = config.label;
+
+  infoDescription.textContent = config.description;
+
+  status.textContent = "Exploring: " + config.label;
+
+  frameSystem(getSystemGroup(config.group));
+
+}
+
+
+/* =========================================
+   SEARCH STRUCTURES
+========================================= */
+
+partSearch.addEventListener("input", () => {
+
+  const query = partSearch.value.toLowerCase();
+
+  document.querySelectorAll(".part-button")
+  .forEach(button => {
+
+    button.style.display =
+      button.textContent.toLowerCase().includes(query)
+      ? "block"
+      : "none";
+
+  });
+
+});
+
+
+/* =========================================
+   CATEGORY BUTTON EVENTS
+========================================= */
+
+document.querySelectorAll(".category-card")
+.forEach(button => {
+
+  button.addEventListener("click", () => {
+
+    activateCategory(button.dataset.category);
+
+  });
+
+});
+
+
+/* =========================================
+   COMPLETE SYSTEM VIEW
+========================================= */
+
+document.getElementById("resetButton")
+.addEventListener("click", () => {
+
+  if (!activeCategory) return;
+
+  restoreMaterials();
+
+  const group = getSystemGroup(
+    categories[activeCategory].group
+  );
+
+  frameSystem(group);
+
+  infoTitle.textContent =
+  categories[activeCategory].label;
+
+  infoDescription.textContent =
+  categories[activeCategory].description;
+
+  document.querySelectorAll(".part-button")
+  .forEach(button => button.classList.remove("active"));
+
+});
+
+
+/* =========================================
+   WELCOME / LAB TRANSITION
+========================================= */
+
+enterButton.addEventListener("click", () => {
+
+  if (!modelReady) return;
+
+  welcome.classList.add("hide");
+
+  lab.classList.add("visible");
+
+  activateCategory("organs");
+
+});
+
+
+document.getElementById("backButton")
+.addEventListener("click", () => {
+
+  lab.classList.remove("visible");
+
+  welcome.classList.remove("hide");
+
+  restoreMaterials();
+
+  resetWholeBodyCamera();
+
+});
+
+
+/* =========================================
+   RESET CAMERA TO FULL BODY
+========================================= */
+
+function resetWholeBodyCamera() {
+
+  if (!anatomyRoot) return;
+
+  const box = new THREE.Box3().setFromObject(anatomyRoot);
+
+  const center = new THREE.Vector3();
+
+  const size = new THREE.Vector3();
+
+  box.getCenter(center);
+
+  box.getSize(size);
+
+  cameraTarget.copy(center);
+
+  cameraDestination.set(
+    center.x,
+    center.y + 0.1,
+    center.z + Math.max(3.5, size.y * 2.5)
+  );
+
+  movingCamera = true;
+
+}
+
+
+/* =========================================
+   RAYCASTING FOR MOUSE
+========================================= */
+
+renderer.domElement.addEventListener("pointerdown", event => {
+
+  if (!modelReady || !activeCategory) return;
+
+  if (event.button !== 0) return;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  pointer.x =
+  ((event.clientX - rect.left) / rect.width) * 2 - 1;
+
+  pointer.y =
+  -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+
+  const group = getSystemGroup(
+    categories[activeCategory].group
+  );
+
+  if (!group) return;
+
+  const hits = raycaster.intersectObject(group, true);
+
+  if (hits.length) {
+    selectStructure(hits[0].object);
+  }
+
+});
+
+
+/* =========================================
+   VR CONTROLLERS
+========================================= */
+
+function setupVR() {
+
+  for (let i = 0; i < 2; i++) {
+
+    const controller = renderer.xr.getController(i);
+
+    scene.add(controller);
+
+    const points = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -8)
+    ];
+
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({ color: 0x48e9f2 })
+    );
+
+    controller.add(line);
+
+    controller.addEventListener("select", () => {
+
+      if (!modelReady || !activeCategory) return;
+
+      controller.updateMatrixWorld(true);
+
+      const origin = new THREE.Vector3();
+
+      const direction = new THREE.Vector3(0, 0, -1);
+
+      origin.setFromMatrixPosition(controller.matrixWorld);
+
+      direction.transformDirection(controller.matrixWorld);
+
+      raycaster.set(origin, direction);
+
+      const group = getSystemGroup(
+        categories[activeCategory].group
+      );
+
+      if (!group) return;
+
+      const hits = raycaster.intersectObject(group, true);
+
+      if (hits.length) {
+        selectStructure(hits[0].object);
+      }
+
+    });
+
+  }
+
+  const vrButton = VRButton.createButton(renderer);
+
+  vrButton.style.position = "fixed";
+  vrButton.style.right = "15px";
+  vrButton.style.bottom = "15px";
+  vrButton.style.zIndex = "50";
+
+  document.body.appendChild(vrButton);
+
+}
+
+
+/* =========================================
+   NORMALIZE THE MODEL
+========================================= */
+
+function prepareModel(gltf) {
+
+  anatomyRoot = new THREE.Group();
+
+  const model = gltf.scene;
+
+  anatomyRoot.add(model);
+
+  model.updateMatrixWorld(true);
+
+  const bounds = new THREE.Box3().setFromObject(model);
+
+  if (bounds.isEmpty()) {
+    throw new Error("The downloaded model contains no visible geometry.");
+  }
+
+  const size = new THREE.Vector3();
+
+  const center = new THREE.Vector3();
+
+  bounds.getSize(size);
+
+  bounds.getCenter(center);
+
+  const scale = 1.7 / size.y;
+
+  anatomyRoot.scale.setScalar(scale);
+
+  model.position.set(
+    -center.x,
+    -bounds.min.y,
+    -center.z
+  );
+
+  anatomyRoot.updateMatrixWorld(true);
+
+  // Count meshes and remember original materials.
+  let meshCount = 0;
+
+  anatomyRoot.traverse(object => {
+
+    if (!object.isMesh) return;
+
+    meshCount++;
+
+    object.frustumCulled = false;
+
+    originalMaterials.set(object, object.material);
+
+  });
+
+  if (!meshCount) {
+    throw new Error("No anatomical meshes were found.");
+  }
+
+  scene.add(anatomyRoot);
+
+  // Hide outer skin and show internal organs at startup.
+  const systemNames = [
+    "skin",
+    "skeleton",
+    "muscles",
+    "organs",
+    "vessels",
+    "nerves"
+  ];
+
+  systemNames.forEach(name => {
+
+    const group = getSystemGroup(name);
+
+    if (group) {
+      group.visible = name === "organs";
+    }
+
+  });
+
+  console.log("Anatomy meshes loaded:", meshCount);
+
+  systemNames.forEach(name => {
+    console.log(
+      name + ":",
+      getSystemGroup(name) ? "FOUND" : "NOT FOUND"
+    );
+  });
+
+  console.log(
+    "Organ structures:",
+    getStructures(getSystemGroup("organs")).length
+  );
+
+}
+
+
+/* =========================================
+   LOAD THE GLB MODEL
+========================================= */
+
+async function loadAnatomy() {
+
+  try {
+
+    loadingMessage.textContent =
+    "Preparing the anatomical model decoder...";
+
+    await MeshoptDecoder.ready;
+
+    const loader = new GLTFLoader();
+
+    loader.setMeshoptDecoder(MeshoptDecoder);
+
+    loadingMessage.textContent =
+    "Downloading realistic 3D human anatomy...";
+
+    loader.load(
+
+      MODEL_URL,
+
+      gltf => {
+
+        try {
+
+          prepareModel(gltf);
+
+          setupVR();
+
+          modelReady = true;
+
+          loadingBox.style.display = "none";
+
+          enterButton.disabled = false;
+
+          enterButton.textContent = "ENTER VIRTUAL LAB →";
+
+          loadMessage.textContent =
+          "Your 3D anatomy laboratory is ready.";
+
+          status.textContent = "3D Anatomy Ready";
+
+          resetWholeBodyCamera();
+
+          console.log("MedExplore XR ready.");
+
+        } catch (error) {
+
+          console.error(error);
+
+          showError(error.message);
+
+        }
+
+      },
+
+      progress => {
+
+        if (progress.total > 0) {
+
+          const percent = Math.round(
+            progress.loaded / progress.total * 100
+          );
+
+          loadingMessage.textContent =
+          "Downloading anatomy model: " + percent + "%";
+
+          loadMessage.textContent =
+          "Loading 3D anatomy: " + percent + "%";
+
+        } else {
+
+          loadingMessage.textContent =
+          "Downloading anatomy model...";
+
+        }
+
+      },
+
+      error => {
+
+        console.error("Model download error:", error);
+
+        showError(
+          "Unable to download the 3D model. " +
+          "Check your internet connection and refresh the page."
+        );
+
+      }
+
+    );
+
+  } catch (error) {
+
+    console.error(error);
+
+    showError(error.message);
+
+  }
+
+}
+
+
+/* =========================================
+   ERROR DISPLAY
+========================================= */
+
+function showError(message) {
+
+  loadingMessage.textContent = "Model loading failed.";
+
+  modelError.textContent = message;
+
+  loadMessage.textContent = message;
+
+  enterButton.disabled = true;
+
+  enterButton.textContent = "MODEL NOT AVAILABLE";
+
+}
+
+
+/* =========================================
+   CAMERA MOVEMENT
+========================================= */
+
+function animateCamera() {
+
+  if (!movingCamera) return;
+
+  camera.position.lerp(cameraDestination, 0.075);
+
+  controls.target.lerp(cameraTarget, 0.075);
+
+  if (
+    camera.position.distanceTo(cameraDestination) < 0.01 &&
+    controls.target.distanceTo(cameraTarget) < 0.01
+  ) {
+
+    camera.position.copy(cameraDestination);
+
+    controls.target.copy(cameraTarget);
+
+    movingCamera = false;
+
+  }
+
+}
+
+
+/* =========================================
+   RESIZE
+========================================= */
+
+window.addEventListener("resize", () => {
+
+  camera.aspect = window.innerWidth / window.innerHeight;
+
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+});
+
+
+/* =========================================
+   ANIMATION LOOP
+========================================= */
+
+renderer.setAnimationLoop(() => {
+
+  particles.rotation.y += 0.0003;
+
+  if (!renderer.xr.isPresenting) {
+
+    controls.update();
+
+    animateCamera();
+
+  }
+
+  renderer.render(scene, camera);
+
+});
+
+
+/* =========================================
+   START APPLICATION
+========================================= */
+
+loadAnatomy();
+
+</script>
+
+</body>
+</html>
